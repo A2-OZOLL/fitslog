@@ -8,6 +8,9 @@ Every observatory, instrument, and capture program spells the same header keywor
 
 Free and open source (MIT). No account, no uploads, everything runs on your machine.
 
+
+![fitslog terminal demo](docs/demo.gif)
+
 ## Install
 
 ```console
