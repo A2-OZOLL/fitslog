@@ -169,6 +169,38 @@ class TestWCSFlag(TempTreeTestCase):
         self.assertNotIn(FLAG_NO_WCS, flags_for(audits, "wcs.fits"))
 
 
+    def test_degenerate_wcs(self):
+        cases = [
+            ({"CDELT1": 0.0}, "CDELT1 is 0"),
+            ({"CDELT1": -0.01, "CDELT2": 0.0}, "CDELT2 is 0"),
+            ({"CD1_1": 2, "CD1_2": 3, "CD2_1": 2, "CD2_2": 3},
+             "CD matrix determinant is 0"),
+            ({"PC1_2": 1, "PC2_1": 1}, "PC matrix determinant is 0"),
+            ({"CD001001": 0, "CD002002": 1}, "CD matrix determinant is 0"),
+        ]
+        for i, (header, _) in enumerate(cases):
+            write_fits(self.root / f"{i}.fits", header)
+        _, audits = scan_directory(self.root)
+        for i, (_, detail) in enumerate(cases):
+            name = f"{i}.fits"
+            with self.subTest(name=name):
+                self.assertNotIn(FLAG_NO_WCS, flags_for(audits, name))
+                self.assertEqual(
+                    [a["detail"] for a in audits
+                     if a["file"] == name and a["flag"] == "invalid_wcs"],
+                    [detail],
+                )
+
+    def test_valid_and_absent_wcs_are_not_invalid(self):
+        for i, header in enumerate([
+            {}, CD_WCS, {"CDELT1": -0.01}, {"PC1_2": 0.5},
+            {"CD1_1": 1e-8, "CD2_2": -1e-8},
+        ]):
+            write_fits(self.root / f"{i}.fits", header)
+        _, audits = scan_directory(self.root)
+        self.assertFalse(any(a["flag"] == "invalid_wcs" for a in audits))
+
+
 class TestSexagesimal(TempTreeTestCase):
     """(5) Sexagesimal RA converts to the correct degrees."""
 

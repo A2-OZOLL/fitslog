@@ -51,7 +51,8 @@ were clean. The verdict is in the printed summary (`Files scanned`,
 and in the audit CSV, which has one row per flag with a `detail` column.
 The flags are: `unreadable` (not openable as FITS at all), `missing_object`,
 `missing_date`, `missing_exptime`, `duplicate_keyword` (detail names the
-keyword; the first value is the one logged), `no_wcs`, and
+keyword; the first value is the one logged), `no_wcs`,
+`invalid_wcs` (zero axis scale or singular 2×2 CD or PC matrix), and
 `invalid_coordinate` (that axis is left empty in the log, never filled
 with raw text).
 
@@ -75,5 +76,4 @@ be trusted.
 - The alias table covers common spellings, not every observatory. A
   missing spelling shows up as empty columns, made visible by the
   missing-field flags rather than silently.
-- WCS detection is a presence check (CD, PC or CDELT keywords), not a
-  validity check — a header can carry WCS keywords that are still wrong.
+- The WCS audit flags zero axis scales and exactly singular 2×2 CD or PC matrices. It does not check larger matrices, near-singular transforms or sky accuracy.

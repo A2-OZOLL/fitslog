@@ -139,6 +139,7 @@ The primary header, whenever it carries any recognised keyword. If the primary h
 | `missing_exptime` | No exposure-time keyword found (or it wasn't a number). |
 | `duplicate_keyword` | A keyword appears more than once in the header (detail names it). `COMMENT`, `HISTORY`, and `HIERARCH` cards are exempt — they repeat legitimately. The first value is the one logged. |
 | `no_wcs` | No WCS in the header: no CD matrix, no PC matrix, and no `CDELT`. |
+| `invalid_wcs` | Zero `CDELT1` or `CDELT2`, or a singular 2×2 CD or PC matrix. The detail names the problem. |
 | `invalid_coordinate` | An RA or Dec value was present but could not be parsed as a number or sexagesimal (detail names the axis and the raw value). The `ra_deg`/`dec_deg` column is left empty for that axis rather than carrying raw text. |
 
 ## The alias table
@@ -167,7 +168,7 @@ Missing a spelling your instrument uses? It's a one-line addition to `ALIASES` �
 $ python3 run_tests.py
 ```
 
-23 tests, all on synthetic FITS files generated with Astropy: three keyword spellings normalising identically, corrupt-file handling, duplicate-keyword and no-WCS flags, sexagesimal conversion, table-only files, empty directories, and very long paths — plus regression tests from an independent adversarial review (gzipped files, HIERARCH duplicates, invalid coordinates, DMS-style sexagesimal, non-numeric exposure values).
+25 tests, all on synthetic FITS files generated with Astropy: three keyword spellings normalising identically, corrupt-file handling, duplicate-keyword and no-WCS flags, sexagesimal conversion, table-only files, empty directories, and very long paths — plus regression tests from an independent adversarial review (gzipped files, HIERARCH duplicates, invalid coordinates, DMS-style sexagesimal, non-numeric exposure values).
 
 ## Honest limits
 
@@ -176,7 +177,7 @@ $ python3 run_tests.py
 - `date_obs` is not normalised beyond choosing between the two spellings; two instruments can still write different date *formats*.
 - One row per file, from one header (see "Which header is used" above). Multi-extension mosaics logged per-extension are out of scope.
 - The alias table covers common spellings, not every observatory that ever existed. If your instrument's spelling is missing, the file shows up with empty columns — the audit's missing-field flags make that visible rather than silent.
-- WCS detection is a presence check (CD, PC, or CDELT keywords), not a validity check — a header can carry WCS keywords that are still wrong.
+- The WCS audit flags zero axis scales and exactly singular 2×2 CD or PC matrices. It does not check larger matrices, near-singular transforms or sky accuracy.
 
 ## Use with an AI agent
 
