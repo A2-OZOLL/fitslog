@@ -19,6 +19,7 @@ import os
 import re
 import warnings
 from collections import Counter
+from fractions import Fraction
 from pathlib import Path
 
 from astropy.io import fits
@@ -33,6 +34,7 @@ __all__ = [
     "FLAG_MISSING_EXPTIME",
     "FLAG_DUPLICATE_KEYWORD",
     "FLAG_NO_WCS",
+    "FLAG_INVALID_WCS",
     "FLAG_INVALID_COORDINATE",
     "scan_directory",
     "write_log_csv",
@@ -75,6 +77,7 @@ FLAG_MISSING_DATE = "missing_date"
 FLAG_MISSING_EXPTIME = "missing_exptime"
 FLAG_DUPLICATE_KEYWORD = "duplicate_keyword"
 FLAG_NO_WCS = "no_wcs"
+FLAG_INVALID_WCS = "invalid_wcs"
 FLAG_INVALID_COORDINATE = "invalid_coordinate"
 
 FITS_SUFFIXES = {".fits", ".fit", ".fts"}
@@ -283,6 +286,35 @@ def _choose_header(hdul):
 _WCS_MATRIX_RE = re.compile(r"^(?:CD|PC)(?:\d+_\d+|\d{6})$")
 
 
+def _wcs_problem(mapping):
+    """Report exact degeneracies, without guessing a tolerance for small scales."""
+    for key in ("CDELT1", "CDELT2"):
+        if _as_float(mapping.get(key)) == 0:
+            return f"{key} is 0"
+
+    for prefix in ("CD", "PC"):
+        keys = [k for k in mapping if k.startswith(prefix) and _WCS_MATRIX_RE.match(k)]
+        if not keys:
+            continue
+        # FITS defaults omitted CD entries to zero and PC to the identity.
+        # A 2x2 submatrix alone cannot tell us if a larger matrix is singular.
+        entries = {}
+        for key in keys:
+            suffix = key[2:]
+            i, j = suffix.split("_") if "_" in suffix else (suffix[:3], suffix[3:])
+            index = (int(i), int(j))
+            value = _as_float(mapping[key])
+            if value is None or index in entries or not all(n in (1, 2) for n in index):
+                break
+            entries[index] = Fraction(value)
+        else:
+            diagonal = 1 if prefix == "PC" else 0
+            a, d = entries.get((1, 1), diagonal), entries.get((2, 2), diagonal)
+            if a * d == entries.get((1, 2), 0) * entries.get((2, 1), 0):
+                return f"{prefix} matrix determinant is 0"
+    return None
+
+
 def _has_wcs(mapping):
     keys = set(mapping)
     if "CDELT1" in keys or "CDELT2" in keys:
@@ -376,6 +408,8 @@ def _scan_one(path, root):
         flag(FLAG_DUPLICATE_KEYWORD, ", ".join(duplicates))
     if not _has_wcs(mapping):
         flag(FLAG_NO_WCS)
+    elif problem := _wcs_problem(mapping):
+        flag(FLAG_INVALID_WCS, problem)
 
     return row, audits
 
